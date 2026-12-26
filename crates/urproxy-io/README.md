@@ -37,4 +37,3 @@ URPROXY_REQUIRE_RING=1 cargo test --locked -p urproxy-io -- --nocapture
 普通块是地址稳定的 Box，connect sockaddr 与绝对 timeout 指向操作槽各自的固定储存。provided 描述符使用页对齐、二次幂环：先写地址/长度/BID，再 release 发布 tail；CQ acquire 后按单次终局取回一个 BID。写描述符时不取得覆盖共享 tail 的可变引用。没有使用固定文件、fixed buffers、multishot、SEND_ZC 或隐式线程池；“注册 provided 描述符”不等于“注册固定内存”。受限内核拒绝时不放宽安全设置。Epoll 的一次就绪不冒充成功传输，按 syscall 实际结果完成；EAGAIN 保持读写兴趣，短写保留余量。
 
 测试覆盖真实 Keep-Alive 所需的重复双向收发（不声称实现 HTTP）、同端口 worker 监听、独立读写、取消/超时、过期队列结果、短写、EOF、容量背压及有在途操作的 drop。工作线程的预热后单字节 recv→send→回收循环单独计分配，不据此声称整个代理零分配或性能优于 Nginx。Miri 只适合纯池/契约；真实 Linux FFI 的证据来自原生测试。业务连接状态机、管理端口与性能实验属于后续阶段。
-
