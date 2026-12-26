@@ -64,6 +64,8 @@ pub enum Outcome<S> {
     Connected(S),
     /// Readable bytes are exactly this receive; empty means EOF.
     Received(BufferLease),
+    /// A selected receive reached EOF without the kernel consuming a buffer ID.
+    SelectedEof,
     /// The returned span has already advanced by written bytes.
     Sent {
         buffer: BufferLease,

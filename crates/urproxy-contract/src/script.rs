@@ -13,6 +13,7 @@ pub enum Signal<S> {
     Connected(S),
     Bytes(Vec<u8>),
     Selected(BufferLease),
+    SelectedEof,
     Written(usize),
     CancelAck,
     Timer,
@@ -112,6 +113,7 @@ impl<S> ScriptDriver<S> {
             | (Action::Cancel(_), Signal::CancelAck)
             | (Action::Wake, Signal::Wake)
             | (_, Signal::Failure(_)) => {}
+            (Action::ReceiveSelected(_), Signal::SelectedEof) if status == Status::Final => {}
             (Action::Timeout(deadline), Signal::Timer) => {
                 if !deadline.is_due(self.clock.now()) {
                     return Err(ScriptError::NotDue);
@@ -143,6 +145,7 @@ impl<S> ScriptDriver<S> {
             Signal::Accepted(socket) => Outcome::Accepted(socket),
             Signal::Connected(socket) => Outcome::Connected(socket),
             Signal::Selected(buffer) => Outcome::Received(buffer),
+            Signal::SelectedEof => Outcome::SelectedEof,
             Signal::Bytes(bytes) => {
                 let Some(Action::Receive(mut buffer)) = terminal else {
                     unreachable!()

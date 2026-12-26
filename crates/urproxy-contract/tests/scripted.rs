@@ -306,3 +306,23 @@ fn one_read_and_one_write_can_coexist_without_a_second_read_or_write() {
     ));
     assert_eq!(d.inflight(), 2);
 }
+
+#[test]
+fn selected_eof_without_a_bid_returns_no_fictitious_lease() {
+    let mut s = ScriptDriver::<u8>::new(NonZeroUsize::new(4).unwrap(), 1).unwrap();
+    let id = ConnSlot::new(0).activate().unwrap();
+    s.attach(id, 7).unwrap();
+    let Submit::Accepted(t) = s.submit(Request {
+        owner: id,
+        action: Action::ReceiveSelected(Shot::Single),
+    }) else {
+        panic!("admission")
+    };
+    assert!(s.step(t, Status::More, Signal::SelectedEof).is_err());
+    s.step(t, Status::Final, Signal::SelectedEof).unwrap();
+    assert!(matches!(
+        s.poll_completion().unwrap().outcome,
+        Outcome::SelectedEof
+    ));
+    assert_eq!(s.detach(id), Ok(7));
+}
