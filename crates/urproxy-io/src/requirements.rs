@@ -34,7 +34,7 @@ pub struct RingOp {
     pub opcode: u8,
 }
 
-/// Catalog only. Phase 1B must add probe *and local completion* evidence;
+/// Build-time catalog only. LinuxFactory separately requires probe and local completion evidence;
 /// an opcode constant here is not an operating-system capability.
 pub struct Capabilities;
 
