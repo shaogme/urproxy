@@ -1,6 +1,6 @@
 [package]
 name = "urproxy-metrics"
-description = "Reserved for per-worker counters, histogram aggregation and exposition (phase 1D)."
+description = "Single-writer worker counters and Prometheus exposition."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
