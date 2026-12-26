@@ -1,0 +1,80 @@
+# Frozen scenarios; this file is not the result of a benchmark run.
+version = 1
+profile = "HTTP/1.1-fixed-v1"
+methods = ["GET", "HEAD", "POST"]
+
+[arms]
+A = "UrProxy epoll"
+B = "UrProxy io_uring (record actual buffer mode)"
+C = "Nginx, matched HTTP and pooling settings"
+control = "direct to controlled origins"
+
+[timing]
+concurrency = [1,16,128,512]
+workers = [1,4]
+warmup_seconds = 20
+measure_seconds = 60
+minimum_paired_rounds = 7
+aa_ratio = [0.95,1.05]
+minimum_successes_for_p999 = 100000
+open_loop_load_fraction = [0.5,0.8,0.95]
+closed_loop = "wrk"
+open_loop = "Vegeta"
+order = "randomized paired AB/BA, after A/A"
+seed = 1
+
+[[scenario]]
+id = "get-fixed"
+kind = "timing"
+method = "GET"
+request_head_bytes = [256,2048]
+response_body_bytes = [64,4096,262144]
+oracle = "verify Content-Length and per-request sequence; report valid completions and all errors"
+
+[[scenario]]
+id = "post-fixed"
+kind = "timing"
+method = "POST"
+request_body_bytes = [1024,65536]
+response_body_bytes = [64]
+oracle = "origin verifies full body and request number; no replay after possible delivery"
+
+[[scenario]]
+id = "head-and-empty"
+kind = "functional"
+oracle = "HEAD then GET on one connection; 204 and 304 consume zero body bytes"
+
+[[scenario]]
+id = "framing-close"
+kind = "functional"
+oracle = "close-delimited response ends at EOF; short fixed body is truncated, never pooled"
+
+[[scenario]]
+id = "fragmented-early"
+kind = "functional"
+oracle = "split headers at every boundary; early final response closes unfinished upload and forbids reuse"
+
+[[scenario]]
+id = "fixed-subset-rejections"
+kind = "functional"
+oracle = "invalid/duplicate length, ambiguous framing, header/body limit and unsupported framing are rejected; no ambiguous stream is forwarded"
+
+[[scenario]]
+id = "slow-consumer"
+kind = "resource"
+oracle = "bounded credits; other connections and cancellation make progress; no outstanding resource after cooldown"
+
+[[scenario]]
+id = "controlled-upstream-outage"
+kind = "isolation"
+oracle = "stop/recover a test origin, check 503 without a healthy node; bounded half-open probes and recovery"
+
+[[scenario]]
+id = "ring-unavailable"
+kind = "functional"
+oracle = "strict ring refuses; auto explicitly announces actual epoll fallback, never report it as ring"
+
+[[scenario]]
+id = "overload"
+kind = "resource"
+oracle = "record sent/completed/failed/queued; operating on a saturated origin is not a proxy speedup"

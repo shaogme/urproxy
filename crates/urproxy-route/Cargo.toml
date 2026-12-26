@@ -1,0 +1,14 @@
+[package]
+name = "urproxy-route"
+description = "Reserved for upstream selection and health policy (phase 1C)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+urproxy-contract.workspace = true

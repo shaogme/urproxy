@@ -1,0 +1,16 @@
+[package]
+name = "urproxy-io"
+description = "Reserved for Linux ring and epoll drivers (phase 1B)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+urproxy-contract.workspace = true
+io-uring.workspace = true
+libc.workspace = true

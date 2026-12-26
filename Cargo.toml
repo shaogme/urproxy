@@ -1,0 +1,37 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/urproxy-contract",
+    "crates/urproxy-http1",
+    "crates/urproxy-route",
+    "crates/urproxy-metrics",
+    "crates/urproxy-io",
+    "crates/urproxy-proxy",
+    "crates/urproxyd",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100.1"
+license-file = "LICENSE"
+publish = false
+
+[workspace.dependencies]
+urproxy-contract = { path = "crates/urproxy-contract" }
+urproxy-http1 = { path = "crates/urproxy-http1" }
+urproxy-route = { path = "crates/urproxy-route" }
+urproxy-metrics = { path = "crates/urproxy-metrics" }
+urproxy-io = { path = "crates/urproxy-io" }
+urproxy-proxy = { path = "crates/urproxy-proxy" }
+httparse = "1.10.1"
+io-uring = "0.7.17"
+libc = "0.2.192"
+serde = { version = "1.0.230", features = ["derive"] }
+toml = { version = "1.2.3", default-features = false, features = ["std", "serde", "parse"] }
+
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[profile.release]
+lto = "thin"

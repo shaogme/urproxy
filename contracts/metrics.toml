@@ -1,0 +1,90 @@
+version = 1
+latency_buckets_us = [50, 100, 250, 500, 1000, 2500, 5000, 10000, 25000, 50000, 100000, 250000, 500000, 1000000, 2500000, 5000000]
+
+[labels]
+outcome = ["success","client_error","unavailable","upstream_error","timeout","truncated","cancelled"]
+cause = ["credit", "kernel_enobufs"]
+
+[[metric]]
+name = "urproxy_requests_total"
+type = "counter"
+unit = "requests"
+labels = ["outcome"]
+event = "首次解析的一个交换，成功在最后一次下游发送完成时计一次；失败在决定最终结果时计一次。"
+
+[[metric]]
+name = "urproxy_active_connections"
+type = "gauge"
+unit = "connections"
+labels = []
+event = "已接入且尚未关闭的客户端；不含管理、探活、上游连接。"
+
+[[metric]]
+name = "urproxy_request_duration_seconds"
+type = "histogram"
+unit = "seconds"
+labels = []
+event = "仅成功完整交换；该消息首次解析首字节至最后一个下游 send 完成，不是对端收到了字节。"
+
+[[metric]]
+name = "urproxy_pool_hits_total"
+type = "counter"
+unit = "leases"
+labels = []
+event = "确实从空闲上游池取出可复用连接；重试及新建不是命中。"
+
+[[metric]]
+name = "urproxy_upstream_connects_total"
+type = "counter"
+unit = "attempts"
+labels = []
+event = "发起真实上游建连，每次尝试计一次；不含独立探活。"
+
+[[metric]]
+name = "urproxy_submission_batches_total"
+type = "counter"
+unit = "batches"
+labels = []
+event = "每次非空成功提交；记录实际被接受的操作数量。"
+
+[[metric]]
+name = "urproxy_operations_submitted_total"
+type = "counter"
+unit = "operations"
+labels = []
+event = "成功提交的操作数；队列满且未提交不计，不能将 SQE 数当系统调用数。"
+
+[[metric]]
+name = "urproxy_short_writes_total"
+type = "counter"
+unit = "writes"
+labels = []
+event = "0 < 实发 < 提供字节数时计一次。"
+
+[[metric]]
+name = "urproxy_buffer_waits_total"
+type = "counter"
+unit = "waits"
+labels = ["cause"]
+event = "进入阻塞于信用的状态计一次；内核返回 ENOBUFS 另标，不按轮询次数计。"
+
+[[metric]]
+name = "urproxy_queue_depth"
+type = "gauge"
+unit = "entries"
+labels = []
+event = "每 worker 未消费动作与完成的瞬时深度；不是累计样本或高水位。"
+
+[[metric]]
+name = "urproxy_active_upstreams"
+type = "gauge"
+unit = "connections"
+labels = []
+event = "已取得额度的连接中/服务中上游数；不含闲置 keepalive 连接。"
+
+[[metric]]
+name = "urproxy_backend_readiness"
+type = "gauge"
+unit = "state"
+labels = []
+event = "实例可接入、每个 worker 驱动有效且有可用上游时为 1，否则为 0。"

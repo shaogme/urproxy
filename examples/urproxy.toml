@@ -1,0 +1,61 @@
+schema_version = 1
+
+[listener]
+address = "127.0.0.1:8080"
+workers = 1
+
+[[upstreams]]
+id = "origin-a"
+address = "127.0.0.1:8081"
+
+[[upstreams]]
+id = "origin-b"
+address = "127.0.0.1:8082"
+
+[balancing]
+algorithm = "round-robin"
+virtual_nodes = 32
+hash_version = 1
+affinity = "client-ip"
+
+[engine]
+mode = "auto"
+buffers = "auto"
+batch = 32
+
+[limits]
+clients_per_worker = 512
+upstreams_per_worker = 512
+active_per_node = 256
+idle_per_node_per_worker = 32
+blocks = 1024
+block_bytes = 16384
+head_bytes = 16384
+head_fields = 64
+line_bytes = 8192
+body_bytes = 16777216
+low_blocks = 1
+high_blocks = 4
+reserve_blocks = 16
+op_slots = 4096
+control_slots = 32
+payload_budget_bytes = 33554432
+
+[limits.deadlines]
+connect_ms = 1000
+header_ms = 5000
+progress_ms = 5000
+exchange_ms = 30000
+idle_pool_ms = 15000
+pool_lifetime_ms = 120000
+pool_requests = 1000
+
+[health]
+interval_ms = 2000
+probe_timeout_ms = 500
+cooldown_ms = 5000
+failures_to_open = 3
+successes_to_close = 2
+
+[admin]
+address = "127.0.0.1:9900"

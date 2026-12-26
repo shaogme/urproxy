@@ -1,0 +1,20 @@
+[package]
+name = "urproxyd"
+description = "UrProxy configuration checker and future daemon entry point."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+urproxy-contract.workspace = true
+urproxy-io.workspace = true
+urproxy-route.workspace = true
+urproxy-metrics.workspace = true
+urproxy-proxy.workspace = true
+serde.workspace = true
+toml.workspace = true
