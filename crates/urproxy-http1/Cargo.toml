@@ -1,6 +1,6 @@
 [package]
 name = "urproxy-http1"
-description = "Reserved for bounded HTTP/1.1 framing and header rewriting (phase 1A)."
+description = "Bounded HTTP/1.1 framing and hop-by-hop rewriting for UrProxy."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
