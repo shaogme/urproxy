@@ -1,7 +1,7 @@
 use urproxy_contract::Tick;
 
-/// Non-cumulative sample buckets; the future exporter will accumulate them
-/// for Prometheus and append +Inf. The boundaries are integer microseconds.
+/// Non-cumulative sample buckets; the exporter accumulates them
+/// for Prometheus and appends +Inf. The boundaries are integer microseconds.
 pub const LATENCY_BUCKETS_US: &[u64] = &[
     50, 100, 250, 500, 1_000, 2_500, 5_000, 10_000, 25_000, 50_000, 100_000, 250_000, 500_000,
     1_000_000, 2_500_000, 5_000_000,
