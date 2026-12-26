@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Linux phase-zero gates. Logs and per-command exit codes are local or CI artifacts.
+# Linux workspace and real serving gates. Logs and per-command exit codes are local or CI artifacts.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 logs=${VERIFY_LOG_DIR:-"$(mktemp -d)"}
@@ -27,4 +27,6 @@ run capabilities cargo run --release --locked -p urproxyd -- --print-capabilitie
 run tree cargo tree --workspace --locked -e normal,build
 target=$(cargo metadata --locked --no-deps --format-version 1 | python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')
 run contracts python3 scripts/check_workspace.py --binary "$target/release/urproxyd"
+run serve python3 scripts/phase2_integration.py --binary "$target/release/urproxyd" --out "$logs/serve"
+run denial python3 scripts/blocked_ring.py "$target/release/urproxyd" examples/urproxy.toml "$logs"
 run cargo-cop cargo cop --all-targets --all-features --workspace

@@ -7,6 +7,7 @@ mod pool;
 mod probe;
 mod requirements;
 mod ring;
+mod signals;
 mod startup;
 mod system;
 
@@ -18,3 +19,5 @@ pub use requirements::{
 pub use ring::RingFacts;
 pub use startup::{BufferChoice, LinuxFactory, StartupError};
 pub use system::{WakeHandle, WorkerListener};
+
+pub use signals::ShutdownSignal;

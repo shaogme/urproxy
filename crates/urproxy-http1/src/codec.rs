@@ -5,7 +5,7 @@ use urproxy_contract::BufferLease;
 
 use crate::{
     Body, Decode, HeadBudget, HeadDecoder, HttpProblem, Method, ParsedHead, Peer, fields::Rules,
-    head::Lines,
+    head::HeadScanner,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -52,7 +52,7 @@ fn target_valid(target: &str) -> bool {
 }
 
 fn boundary(input: &[u8], budget: HeadBudget, peer: Peer) -> Result<Option<&[u8]>, HttpProblem> {
-    let scan = Lines::default().scan(input, budget, peer)?;
+    let scan = HeadScanner::default().scan(input, budget, peer)?;
     Ok(scan.complete.then(|| &input[..scan.consumed]))
 }
 

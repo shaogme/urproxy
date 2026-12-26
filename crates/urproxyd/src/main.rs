@@ -1,9 +1,11 @@
-//! Phase-zero entry point: validate a configuration without opening any sockets.
+//! User-facing entry point for offline validation, capability probing and serving.
 #![forbid(unsafe_code)]
 
+mod admin;
 mod cli;
 mod config;
 mod schema;
+mod service;
 
 use std::{env, process::ExitCode};
 

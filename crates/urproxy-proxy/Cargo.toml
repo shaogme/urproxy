@@ -1,6 +1,6 @@
 [package]
 name = "urproxy-proxy"
-description = "Reserved for the transport-independent exchange controller (phase 2)."
+description = "Bounded transport-independent HTTP/1.1 proxy controller."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -15,3 +15,10 @@ urproxy-contract.workspace = true
 urproxy-http1.workspace = true
 urproxy-route.workspace = true
 urproxy-metrics.workspace = true
+
+[features]
+test-support = ["urproxy-contract/test-support"]
+
+[[test]]
+name = "worker_model"
+required-features = ["test-support"]

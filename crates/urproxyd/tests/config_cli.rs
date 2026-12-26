@@ -154,7 +154,7 @@ fn help_capability_dump_and_unsupported_commands_have_distinct_status() {
     assert!(
         String::from_utf8(caps.stdout)
             .unwrap()
-            .contains("kernel_probe=not-run")
+            .contains("kernel_probe=completed")
     );
     for args in [
         vec![],

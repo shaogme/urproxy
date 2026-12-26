@@ -1,16 +1,17 @@
 use std::{ffi::OsString, path::PathBuf, process::ExitCode};
 
-use crate::config::Config;
-use urproxy_io::Capabilities;
+use crate::{config::Config, service::Service};
+use urproxy_io::{BufferChoice, Capabilities, EngineChoice, EngineLimits, LinuxFactory};
 use urproxy_metrics::{LATENCY_BUCKETS_US, OutcomeClass};
 use urproxy_proxy::ExchangeId;
 
-const HELP: &str = "Usage: urproxyd --check-config FILE | --print-capabilities | --help\nPhase 0 validates configuration only; no sockets are opened.";
+const HELP: &str = "Usage: urproxyd --serve FILE | --check-config FILE | --print-capabilities | --help\nOffline --check-config opens no sockets.";
 
 pub enum Command {
     Help,
     Capabilities,
     Check(PathBuf),
+    Serve(PathBuf),
 }
 
 impl Command {
@@ -21,12 +22,14 @@ impl Command {
         let cmd = if option == "--check-config" {
             let path = args.next().ok_or("--check-config needs a file")?;
             Self::Check(PathBuf::from(path))
+        } else if option == "--serve" {
+            Self::Serve(PathBuf::from(args.next().ok_or("--serve needs a file")?))
         } else if option == "--print-capabilities" {
             Self::Capabilities
         } else if option == "--help" || option == "-h" {
             Self::Help
         } else {
-            return Err("unknown option; this build does not run a data plane");
+            return Err("unknown option");
         };
         if args.next().is_some() {
             return Err("unexpected extra arguments");
@@ -37,12 +40,22 @@ impl Command {
     fn execute(self) -> Result<String, String> {
         match self {
             Self::Help => Ok(HELP.to_owned()),
-            Self::Capabilities => Ok(Self::build_contract()),
+            Self::Capabilities => Self::build_contract(),
+            Self::Serve(path) => Service::new(Config::load(&path)?.into_inner())
+                .run()
+                .map(|()| "stopped".into())
+                .map_err(|e| e.to_string()),
             Self::Check(path) => Config::load(&path).map(|cfg| cfg.summary()),
         }
     }
 
-    fn build_contract() -> String {
+    fn build_contract() -> Result<String, String> {
+        let limits = EngineLimits::new(64, 64, 8, 16, 4096).map_err(|e| e.to_string())?;
+        let driver = LinuxFactory::new(limits, BufferChoice::Auto)
+            .open_driver(EngineChoice::Auto)
+            .map_err(|e| e.to_string())?;
+        let mode = driver.mode();
+        let downgraded = driver.downgrades();
         let methods = ExchangeId::methods()
             .map(|method| method.wire_name())
             .join(",");
@@ -57,11 +70,11 @@ impl Command {
             .map(u64::to_string)
             .collect::<Vec<_>>()
             .join(",");
-        format!(
-            "phase=0 uring=not-built epoll=not-built kernel_probe=not-run\nprofile={}\nmethods={methods}\nrequired_opcodes={expected_ops}\ncontrol_poll_mask={}\nlatency_buckets_us={buckets}\noutcomes={outcomes}",
+        Ok(format!(
+            "phase=2 kernel_probe=completed actual={mode:?} downgrades={downgraded:?}\nprofile={}\nmethods={methods}\nrequired_opcodes={expected_ops}\ncontrol_poll_mask={}\nlatency_buckets_us={buckets}\noutcomes={outcomes}",
             ExchangeId::profile(),
             Capabilities::control_event_mask()
-        )
+        ))
     }
 
     pub fn run(args: impl Iterator<Item = OsString>) -> ExitCode {

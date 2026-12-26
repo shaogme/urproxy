@@ -1,16 +1,18 @@
 use crate::{
     BufferPath, BufferPool, OperatingMode, RingFacts, StartupError, WakeHandle, book::Book,
-    epoll::Epoll, ring::Ring,
+    epoll::Epoll, ring::Ring, system::Sys,
 };
 use libc::EIO;
 use std::{
     io::{self, ErrorKind},
+    net::{IpAddr, TcpStream},
     os::fd::OwnedFd,
     process::abort,
     time::Duration,
 };
 use urproxy_contract::{
-    BufferLease, Clock, Completion, ConnId, Driver, Fault, MonotonicClock, Request, Submit, Tick,
+    Action, BufferLease, Clock, Completion, ConnId, Driver, Fault, MonotonicClock, Request, Shot,
+    Submit, Tick, WorkerDriver,
 };
 
 /// Maximum readiness/CQ records serviced during a worker turn.
@@ -276,5 +278,52 @@ impl Drop for LinuxDriver {
             // No proof of the last kernel access: do not run destructors, replace storage, or reuse FDs.
             abort();
         }
+    }
+}
+
+impl WorkerDriver for LinuxDriver {
+    fn receive_action(&mut self) -> Option<Action> {
+        if self.available_receive_buffers() == 0 {
+            return None;
+        }
+        if self.mode() == OperatingMode::Ring(BufferPath::Provided) {
+            Some(Action::ReceiveSelected(Shot::Single))
+        } else {
+            self.checkout().map(Action::Receive)
+        }
+    }
+
+    fn timebase(&self) -> Tick {
+        self.now()
+    }
+
+    fn ready_completions(&self) -> usize {
+        self.book.ready_count()
+    }
+
+    fn credits(&self) -> usize {
+        self.available_receive_buffers()
+    }
+
+    fn put_buffer(&mut self, buffer: BufferLease) -> Result<(), BufferLease> {
+        self.recycle(buffer)
+    }
+
+    fn idle_clean(socket: &OwnedFd) -> bool {
+        Sys::idle_clean(socket)
+    }
+
+    fn peer(socket: OwnedFd) -> io::Result<(OwnedFd, IpAddr)> {
+        let stream = TcpStream::from(socket);
+        let addr = stream.peer_addr()?.ip();
+        Ok((stream.into(), addr))
+    }
+
+    fn poll(&mut self) -> io::Result<Option<Completion<OwnedFd>>> {
+        self.try_poll_completion()
+    }
+
+    fn wait_for_io(&mut self, max: Duration) -> io::Result<()> {
+        self.wait(max)
     }
 }

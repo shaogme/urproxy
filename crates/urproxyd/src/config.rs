@@ -63,7 +63,7 @@ impl Config {
         {
             return Err("provided buffers require a ring".into());
         }
-        if data.engine.batch == 0 || data.engine.batch > data.limits.op_slots {
+        if !matches!(data.engine.batch, 32 | 64) || data.engine.batch > data.limits.op_slots {
             return Err("engine.batch must fit op_slots".into());
         }
         Ok(Self {
@@ -138,6 +138,7 @@ impl Config {
             return Err("deadline must be positive and representable in microseconds".into());
         }
         if t.pool_requests == 0
+            || h.probe_timeout_ms > 5000
             || h.failures_to_open == 0
             || h.successes_to_close == 0
             || h.probe_timeout_ms > h.interval_ms
@@ -156,7 +157,8 @@ impl Config {
             .ok_or("connection slots overflow")?;
         if l.clients_per_worker == 0
             || l.upstreams_per_worker == 0
-            || u32::try_from(slots).is_err()
+            || slots >= 65536
+            || l.clients_per_worker > 32767
             || l.active_per_node == 0
             || l.idle_per_node_per_worker > l.upstreams_per_worker
         {
@@ -165,8 +167,10 @@ impl Config {
         if !(2..=32768).contains(&l.blocks)
             || !l.blocks.is_power_of_two()
             || l.block_bytes == 0
-            || u32::try_from(l.block_bytes).is_err()
-            || l.head_bytes == 0
+            || i32::try_from(l.block_bytes).is_err()
+            || l.head_bytes < 128
+            || l.head_bytes > 1 << 20
+            || l.head_fields > 256
             || l.head_fields == 0
             || l.line_bytes == 0
             || l.line_bytes > l.head_bytes
@@ -178,11 +182,16 @@ impl Config {
             || l.reserve_blocks == 0
             || l.reserve_blocks >= l.blocks
             || l.low_blocks >= l.high_blocks
-            || l.high_blocks > l.blocks - l.reserve_blocks
+            || l.high_blocks > (l.blocks - l.reserve_blocks) / 2
         {
-            return Err("require low < high <= blocks - reserve and a nonempty reserve".into());
+            return Err(
+                "require low < high <= (blocks - reserve) / 2 and a nonempty reserve".into(),
+            );
         }
-        if l.control_slots == 0
+        if l.blocks - l.reserve_blocks < 2
+            || l.op_slots > 32768
+            || l.op_slots.saturating_sub(l.control_slots) < 5
+            || l.control_slots < 3
             || l.control_slots >= l.op_slots
             || u32::try_from(l.op_slots).is_err()
         {
@@ -192,10 +201,16 @@ impl Config {
             .blocks
             .checked_mul(l.block_bytes)
             .ok_or("pool bytes overflow")?;
-        let heads = l
+        if pool > 1 << 30 {
+            return Err("driver pool exceeds one GiB per worker".into());
+        }
+        let admitted = l
             .clients_per_worker
+            .min((l.blocks - l.reserve_blocks) / (2 * l.high_blocks))
+            .min((l.op_slots - l.control_slots - 1) / 4);
+        let scratch_count = (2 * admitted + 1).max(2 * l.clients_per_worker);
+        let heads = scratch_count
             .checked_mul(l.head_bytes)
-            .and_then(|n| n.checked_mul(2))
             .ok_or("scratch bytes overflow")?;
         let total = pool
             .checked_add(heads)
@@ -205,6 +220,10 @@ impl Config {
             return Err("pool plus header scratch exceeds payload budget".into());
         }
         Ok(total)
+    }
+
+    pub(crate) fn into_inner(self) -> FileConfig {
+        self.data
     }
 
     pub fn summary(&self) -> String {

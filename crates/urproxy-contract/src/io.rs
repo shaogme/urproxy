@@ -1,6 +1,11 @@
-use std::{net::SocketAddr, num::NonZeroU32};
+use std::{
+    io,
+    net::{IpAddr, SocketAddr},
+    num::NonZeroU32,
+    time::Duration,
+};
 
-use crate::{BufferLease, ConnId, Deadline, OpId};
+use crate::{BufferLease, ConnId, Deadline, OpId, Tick};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Shot {
@@ -116,4 +121,28 @@ impl Fault {
         }
         NonZeroU32::new(result.unsigned_abs()).map(Self::Os)
     }
+}
+
+/// Extra capabilities used by a serving worker, independent of Linux handles and HTTP.
+pub trait WorkerDriver: Driver {
+    /// Return a bounded one-shot receive or None when no credit is available.
+    fn receive_action(&mut self) -> Option<Action>;
+
+    fn credits(&self) -> usize;
+
+    /// Completed operations waiting in the user-space delivery queue (not kernel CQ occupancy).
+    fn ready_completions(&self) -> usize;
+
+    fn timebase(&self) -> Tick;
+
+    fn put_buffer(&mut self, buffer: BufferLease) -> Result<(), BufferLease>;
+
+    /// A pool checkout can discard a socket with pending unsolicited bytes, EOF, or error.
+    fn idle_clean(socket: &Self::Socket) -> bool;
+
+    fn peer(socket: Self::Socket) -> io::Result<(Self::Socket, IpAddr)>;
+
+    fn poll(&mut self) -> io::Result<Option<Completion<Self::Socket>>>;
+
+    fn wait_for_io(&mut self, max: Duration) -> io::Result<()>;
 }

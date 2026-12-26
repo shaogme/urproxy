@@ -8,10 +8,11 @@ use std::{
 };
 
 use libc::{
-    AF_INET, AF_INET6, EFD_CLOEXEC, EFD_NONBLOCK, F_GETFL, F_SETFL, MSG_NOSIGNAL, O_NONBLOCK,
-    SO_ERROR, SO_REUSEADDR, SO_REUSEPORT, SOCK_CLOEXEC, SOCK_NONBLOCK, SOCK_STREAM, SOL_SOCKET,
-    accept4, bind, connect, eventfd, fcntl, getsockopt, in_addr, in6_addr, listen, read, recv,
-    send, setsockopt, sockaddr, sockaddr_in, sockaddr_in6, socket, socklen_t, write,
+    AF_INET, AF_INET6, EFD_CLOEXEC, EFD_NONBLOCK, F_GETFL, F_SETFL, MSG_DONTWAIT, MSG_NOSIGNAL,
+    MSG_PEEK, O_NONBLOCK, SO_ERROR, SO_REUSEADDR, SO_REUSEPORT, SOCK_CLOEXEC, SOCK_NONBLOCK,
+    SOCK_STREAM, SOL_SOCKET, accept4, bind, connect, eventfd, fcntl, getsockopt, in_addr, in6_addr,
+    listen, read, recv, send, setsockopt, sockaddr, sockaddr_in, sockaddr_in6, socket, socklen_t,
+    write,
 };
 
 pub(crate) enum Address {
@@ -53,6 +54,20 @@ impl Address {
 pub(crate) struct Sys;
 
 impl Sys {
+    pub(crate) fn idle_clean(socket: &OwnedFd) -> bool {
+        let mut byte = 0u8;
+        // SAFETY: a live owned socket and a writable single byte; peek never consumes input.
+        let n = unsafe {
+            recv(
+                socket.as_raw_fd(),
+                ptr::from_mut(&mut byte).cast(),
+                1,
+                MSG_PEEK | MSG_DONTWAIT,
+            )
+        };
+        n < 0 && Error::last_os_error().kind() == ErrorKind::WouldBlock
+    }
+
     pub(crate) fn cvt(n: i32) -> io::Result<i32> {
         if n == -1 {
             Err(Error::last_os_error())

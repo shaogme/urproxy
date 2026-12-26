@@ -9,6 +9,6 @@ mod profile;
 
 pub use body::{BodyError, BodyReader, ExchangeEnd, FailureReply, Reuse};
 pub use codec::{Http1, RewriteError, Start, WireHead};
-pub use head::{Fragment, HeadBuffer, Peer};
+pub use head::{Fragment, HeadBuffer, HeadScanner, Peer};
 pub use httparse::{EMPTY_HEADER, Header};
 pub use profile::{Body, Decode, HeadBudget, HeadDecoder, HttpProblem, Method, ParsedHead};

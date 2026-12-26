@@ -116,6 +116,10 @@ impl Routes {
         ))
     }
 
+    pub fn endpoint_count(&self) -> usize {
+        self.nodes.len()
+    }
+
     pub fn worker(&self, ordinal: usize) -> WorkerRoutes {
         WorkerRoutes {
             cursor: ordinal % self.nodes.len(),

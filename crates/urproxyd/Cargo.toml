@@ -1,6 +1,6 @@
 [package]
 name = "urproxyd"
-description = "UrProxy configuration checker and future daemon entry point."
+description = "Linux HTTP/1.1 reverse proxy and offline configuration checker."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -18,3 +18,7 @@ urproxy-metrics.workspace = true
 urproxy-proxy.workspace = true
 serde.workspace = true
 toml.workspace = true
+
+# Linux thread identity for the integration-test allocator meter only.
+[dev-dependencies]
+libc.workspace = true

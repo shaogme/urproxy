@@ -14,6 +14,7 @@ pub struct BufferLease {
     bytes: Box<[u8]>,
     start: usize,
     end: usize,
+    saved_end: usize,
 }
 
 impl BufferLease {
@@ -26,6 +27,7 @@ impl BufferLease {
             bytes: storage,
             start: 0,
             end: 0,
+            saved_end: 0,
         })
     }
 
@@ -43,14 +45,14 @@ impl BufferLease {
 
     /// Only a caller holding the unique lease for an empty span can prepare a read.
     pub fn receive_space(&mut self) -> Result<&mut [u8], BufferError> {
-        if self.start != self.end {
+        if self.start != self.saved_end {
             return Err(BufferError::AlreadyFilled);
         }
         Ok(&mut self.bytes)
     }
 
     pub fn set_received(&mut self, count: usize) -> Result<(), BufferError> {
-        if self.start != self.end {
+        if self.start != self.saved_end {
             return Err(BufferError::AlreadyFilled);
         }
         if count > self.bytes.len() {
@@ -58,6 +60,7 @@ impl BufferLease {
         }
         self.start = 0;
         self.end = count;
+        self.saved_end = count;
         Ok(())
     }
 
@@ -70,11 +73,30 @@ impl BufferLease {
         Ok(())
     }
 
+    /// Withhold the suffix of an initialized span while the prefix goes to the socket.
+    /// Its storage never moves. A short send cannot expose the next message.
+    pub fn limit_send(&mut self, count: usize) -> Result<(), BufferError> {
+        if count > self.end - self.start || self.saved_end != self.end {
+            return Err(BufferError::OutOfBounds);
+        }
+        self.end = self.start + count;
+        Ok(())
+    }
+
+    pub fn restore_suffix(&mut self) -> Result<(), BufferError> {
+        if self.start != self.end {
+            return Err(BufferError::AlreadyFilled);
+        }
+        self.end = self.saved_end;
+        Ok(())
+    }
+
     /// The owner may abandon unread bytes (e.g. closing a failed exchange)
     /// only after the lease has actually returned from the driver.
     pub fn clear(&mut self) {
         self.start = 0;
         self.end = 0;
+        self.saved_end = 0;
     }
 }
 

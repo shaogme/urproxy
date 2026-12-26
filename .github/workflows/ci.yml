@@ -1,4 +1,4 @@
-name: Phase 0 contracts
+name: UrProxy acceptance
 on: [push, pull_request]
 permissions:
   contents: read
@@ -20,5 +20,5 @@ jobs:
         run: |
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component rustfmt --component clippy
           cargo install cargo-cop --version 0.3.31 --locked
-      - name: Run locked phase-zero gates
+      - name: Run locked workspace and serving gates
         run: VERIFY_LOG_DIR="$RUNNER_TEMP/urproxy-check" bash scripts/verify.sh

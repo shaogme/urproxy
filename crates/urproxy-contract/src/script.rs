@@ -78,6 +78,16 @@ impl<S> ScriptDriver<S> {
         self.clock.advance(micros)
     }
 
+    /// User-space completions not yet delivered.
+    pub fn ready_count(&self) -> usize {
+        self.ready.len()
+    }
+
+    /// Inspect the bounded test script without manufacturing reclaimed buffers.
+    pub fn operations(&self) -> impl Iterator<Item = (OpId, &Request)> {
+        self.pending.iter().map(|p| (p.ticket, &p.request))
+    }
+
     pub fn inflight(&self) -> usize {
         self.pending.len()
     }

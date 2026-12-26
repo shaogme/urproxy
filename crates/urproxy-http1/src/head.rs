@@ -16,7 +16,7 @@ pub struct Fragment {
 }
 
 #[derive(Debug, Default)]
-pub(crate) struct Lines {
+pub struct HeadScanner {
     seen: usize,
     line: usize,
     start_done: bool,
@@ -33,7 +33,7 @@ pub struct HeadBuffer<'a> {
     storage: &'a mut [u8],
     budget: HeadBudget,
     source: Peer,
-    lines: Lines,
+    lines: HeadScanner,
     failed: Option<HttpProblem>,
 }
 
@@ -53,8 +53,8 @@ impl Peer {
     }
 }
 
-impl Lines {
-    pub(crate) fn scan(
+impl HeadScanner {
+    pub fn scan(
         &mut self,
         input: &[u8],
         budget: HeadBudget,
@@ -129,7 +129,7 @@ impl<'a> HeadBuffer<'a> {
             storage,
             budget,
             source,
-            lines: Lines::default(),
+            lines: HeadScanner::default(),
             failed: None,
         }
     }

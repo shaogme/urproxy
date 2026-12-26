@@ -77,7 +77,7 @@ def check_artifacts(binary):
     require(scenarios["timing"]["minimum_successes_for_p999"] >= 100000, "tail evidence")
     output = subprocess.check_output([binary, "--print-capabilities"], text=True)
     lines = output.splitlines()
-    require("kernel_probe=not-run" in lines[0], "must not claim a runtime probe")
+    require("kernel_probe=completed" in lines[0] and "actual=" in lines[0], "missing runtime route")
     caps = dict(line.split("=", 1) for line in lines[1:])
     require(caps["profile"] == scenarios["profile"], "HTTP profile drift")
     require(caps["methods"].split(",") == scenarios["methods"] == EXPECTED_METHODS, "method drift")
