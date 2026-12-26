@@ -25,6 +25,8 @@ pub enum FailureClass {
 pub enum Verdict {
     Reusable,
     Unusable,
+    /// A clean application response that cannot be pooled (e.g. Connection: close).
+    HealthyClosed,
     ConnectFailed,
     TimedOut,
     BadUpstream,
@@ -70,6 +72,10 @@ impl EndpointId {
 }
 
 impl HealthEpoch {
+    pub(crate) const fn from_value(value: NonZeroU64) -> Self {
+        Self(value)
+    }
+
     pub const fn initial() -> Self {
         Self(NonZeroU64::MIN)
     }

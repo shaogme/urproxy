@@ -1,6 +1,6 @@
 [package]
 name = "urproxy-route"
-description = "Reserved for upstream selection and health policy (phase 1C)."
+description = "Bounded upstream scheduling, capacity leases and active health policy."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
