@@ -1,7 +1,7 @@
 use std::{
     io::{self, Error, ErrorKind},
     mem::{size_of, size_of_val},
-    net::{SocketAddr, TcpListener},
+    net::{SocketAddr, TcpListener, TcpStream},
     os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd},
     ptr,
     time::Duration,
@@ -79,14 +79,20 @@ impl Sys {
     pub(crate) fn new_socket(addr: SocketAddr) -> io::Result<OwnedFd> {
         let family = if addr.is_ipv4() { AF_INET } else { AF_INET6 };
         // SAFETY: socket creates an exclusively owned descriptor; negative results are not adopted.
-        unsafe {
+        let sock = unsafe {
             Sys::cvt(socket(
                 family,
                 SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK,
                 0,
             ))
-            .map(|fd| OwnedFd::from_raw_fd(fd))
-        }
+            .map(|fd| OwnedFd::from_raw_fd(fd))?
+        };
+        // HTTP heads and leased body spans are separate sends. Set TCP_NODELAY before
+        // connect, or before listen so Linux passes it to every accepted TCP socket.
+        // Never change non-TCP or externally supplied descriptors in Book::bind.
+        let tcp = TcpStream::from(sock);
+        tcp.set_nodelay(true)?;
+        Ok(tcp.into())
     }
 
     pub(crate) fn set_nonblock(fd: RawFd) -> io::Result<()> {

@@ -86,7 +86,7 @@ fn owner(i: u32) -> ConnId {
 }
 
 fn traffic(d: &mut LinuxDriver) {
-    let l = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let l = WorkerListener::bind((Ipv4Addr::LOCALHOST, 0).into(), 16).unwrap();
     let addr = l.local_addr().unwrap();
     let id = owner(5);
     d.attach(id, l.into()).unwrap();
@@ -105,10 +105,19 @@ fn traffic(d: &mut LinuxDriver) {
         panic!("{:?}", c_res.outcome)
     };
     let mut peer = TcpStream::from(s);
+    let upstream = TcpStream::from(c);
+    assert!(
+        peer.nodelay().unwrap(),
+        "accepted TCP socket coalesces short writes"
+    );
+    assert!(
+        upstream.nodelay().unwrap(),
+        "connected TCP socket coalesces short writes"
+    );
     peer.set_nonblocking(false).unwrap();
     peer.set_read_timeout(Some(Duration::from_secs(2))).unwrap();
     drop(d.detach(id).unwrap());
-    d.attach(id, c).unwrap();
+    d.attach(id, upstream.into()).unwrap();
     let selected = d.mode() == OperatingMode::Ring(BufferPath::Provided);
     // More revolutions than the provided descriptor count, forcing BID recycling and ring wrap.
     for byte in 1..12 {
