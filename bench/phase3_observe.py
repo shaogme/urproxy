@@ -145,6 +145,31 @@ def instrumented(a, p, arm, roles):
             r"^\s*[\d.]+\s+[\d.]+\s+\d+\s+(\d+).*\bio_uring_enter\s*$", trace, re.M
         )
         report["io_uring_enter_syscalls"] = int(calls[1]) if calls else 0
+    if a.kind == "ring-counts":
+        leases = [
+            dict(
+                blocks=int(n),
+                bytes_each=int(b),
+                provided=flag == "true",
+                max_user_leases=int(h),
+                live_at_drop=int(rest),
+            )
+            for n, b, flag, h, rest in re.findall(
+                r"lease_evidence blocks=(\d+) bytes_each=(\d+) provided=(true|false) high_water=(\d+) live_at_drop=(\d+)",
+                (p / "urproxyd.log").read_text(),
+            )
+        ]
+        if (
+            not leases
+            or not max(x["max_user_leases"] for x in leases)
+            or any(
+                x["live_at_drop"] or x["max_user_leases"] > x["blocks"] for x in leases
+            )
+        ):
+            raise ValueError(
+                "missing/incorrect buffer pool ownership audit, or shutdown left app leases"
+            )
+        report["app_buffer_pools"] = leases
     if arm in ("pool", "provided") and a.kind == "ring-counts":
         rows = [
             list(map(int, r))
@@ -203,7 +228,7 @@ if __name__ == "__main__":
     a.out.mkdir(parents=True, exist_ok=False)
     roles = cpu_roles()
     for arm in (
-        ("pool", "provided")
+        ("epoll", "pool", "provided")
         if a.kind == "ring-counts"
         else ("epoll", "pool", "provided", "nginx")
     ):

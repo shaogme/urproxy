@@ -66,3 +66,5 @@ nix-build default.nix -A checks.stage3VM  # 需 KVM；四台 NixOS 虚机，每�
 ```
 
 `bench-counters` 默认不编译进主计时二进制；只在专门的观察构建上记 SQE 入队、实际收割的终结 CQE 和批大小，含预检以后的工作、直至干净 drain，不含新 ring 发布前的启动 NOP。`strace` 也覆盖受控进程生命周期和预检流量，注明分母，不当作无跟踪吞吐。主计时、观察和虚拟化各自成表。P-state、网卡 IRQ 与环境隔离不能完全控制时，不给“io_uring 普遍快于 epoll”或跨平台结论。
+
+**辅助证据导出。** `phase3_supplement.py --out DIR --screen 标记=原始格 --observe 观测目录 --tcp 对照目录 --wire 线长目录` 将逐臂合法/错误/超时、过载丢 offer、观测工具可用性和 SQE/CQE 等写成 CSV；`--screen`、`--observe` 可重复。附录保留已完成的无效/过载臂，不从一秒筛查计算“显著提升”。观察构建还记录工作池的用户态活租约峰值和关闭时余额：普通池在提交前领租约，provided 在 CQE 确认 BID 时才把租约交给用户态，后者不含已交内核但尚未收割的预留，不能把两者峰值之差当作节约的常驻内存。原始进程快照同时保留当前 RSS、按 PID 的 VmHWM 和 FD；多进程 VmHWM 之和只是各自生存期峰值之和，未必同时出现。

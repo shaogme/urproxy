@@ -180,6 +180,7 @@ def resources(path, phase, manifest):
         ):
             result[role + "_cpu_seconds"] = sum(b - a for a, b in samples) / ticks
         rss = []
+        peaks = []
         fds = []
         for i in ids:
             info = nodes[i]
@@ -190,10 +191,20 @@ def resources(path, phase, manifest):
             )
             if m:
                 rss.append(int(m[1]))
+            h = (
+                re.search(r"^VmHWM:\s+(\d+) kB", info["status"], re.M)
+                if isinstance(info["status"], str)
+                else None
+            )
+            if h:
+                peaks.append(int(h[1]))
             if isinstance(info["fd_count"], int):
                 fds.append(info["fd_count"])
         if len(rss) == len(ids):
             result[role + "_rss_sum_kib"] = sum(rss)
+        if len(peaks) == len(ids):
+            # Sum of lifetime per-process maxima, not a simultaneous physical-memory peak.
+            result[role + "_hwm_sum_kib"] = sum(peaks)
         if len(fds) == len(ids):
             result[role + "_fd_sum"] = sum(fds)
     cpus = manifest["process_placement"]["proxy"][: int(manifest["config"]["workers"])]
@@ -247,6 +258,7 @@ def rebuild(out):
     counters = []
     schedule = json.loads((out / "schedule.json").read_text())
     seen = []
+    actual_phases = []
     with (out / "timings.csv").open() as f:
         for row in csv.DictReader(f):
             path = out / row["path"]
@@ -261,6 +273,9 @@ def rebuild(out):
             r = int(row["round"])
             arm = row["arm"]
             s = int(row["seconds"])
+            actual_phases.append(([row["series"], r, row["side"], arm], phase, s))
+            if float(row["wall_s"]) + 0.15 < s:
+                raise ValueError("wall time shorter than scheduled measurement")
             if phase == "measure":
                 seen.append([row["series"], r, row["side"], arm])
             rate = int(row.get("rate") or cfg["rate"])
@@ -269,6 +284,8 @@ def rebuild(out):
                 if cfg["tool"] == "wrk"
                 else opensummary(path, phase, s, rate)
             )
+            if cfg["tool"] == "wrk" and summary["duration_s"] + 0.15 < s:
+                raise ValueError("raw wrk clock shorter than scheduled measurement")
             origins = json.loads((path / (phase + "-origins.json")).read_text())
             cnt = resources(path, phase, manifest)
             rec = (
@@ -295,6 +312,11 @@ def rebuild(out):
     ]
     if missing:
         raise ValueError(f"missing successful arm shutdowns: {missing}")
+    prescribed = [("warmup", int(cfg["warmup"])), ("measure", int(cfg["seconds"]))]
+    if actual_phases != [
+        (step, ph, sec) for step in schedule for ph, sec in prescribed if sec
+    ]:
+        raise ValueError("missing warmup, wrong duration or incomplete pair")
     if seen != schedule:
         raise ValueError("missing, reordered or duplicate planned observations")
     table(out / "summary.csv", rows)

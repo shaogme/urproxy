@@ -12,6 +12,16 @@ pub struct BufferPool {
     blocks: Box<[Block]>,
     available: Vec<u16>,
     size: usize,
+    #[cfg(feature = "bench-counters")]
+    audit: LeaseAudit,
+}
+
+#[cfg(feature = "bench-counters")]
+#[derive(Default)]
+struct LeaseAudit {
+    current: usize,
+    high_water: usize,
+    provided: bool,
 }
 
 impl BufferPool {
@@ -44,6 +54,8 @@ impl BufferPool {
             blocks: blocks.into_boxed_slice(),
             available: (0..count).rev().collect(),
             size,
+            #[cfg(feature = "bench-counters")]
+            audit: LeaseAudit::default(),
         })
     }
 
@@ -68,11 +80,21 @@ impl BufferPool {
     }
 
     pub(crate) fn start_provided(&mut self) {
+        #[cfg(feature = "bench-counters")]
+        {
+            self.audit.provided = true;
+        }
         self.available.clear()
     }
 
     pub(crate) fn take_bid(&mut self, bid: u16) -> Option<BufferLease> {
-        self.blocks.get_mut(usize::from(bid))?.resident.take()
+        let lease = self.blocks.get_mut(usize::from(bid))?.resident.take()?;
+        #[cfg(feature = "bench-counters")]
+        {
+            self.audit.current += 1;
+            self.audit.high_water = self.audit.high_water.max(self.audit.current);
+        }
+        Some(lease)
     }
 
     pub(crate) fn writable(&mut self, bid: u16) -> *mut u8 {
@@ -98,6 +120,26 @@ impl BufferPool {
             return Err(b);
         }
         block.resident = Some(b);
+        #[cfg(feature = "bench-counters")]
+        {
+            self.audit.current -= 1;
+        }
         Ok(())
+    }
+}
+
+// For ordinary buffers the lease leaves the pool before submission. For a provided
+// group it leaves on the selected CQE; kernel-held reservations are not app leases.
+#[cfg(feature = "bench-counters")]
+impl Drop for BufferPool {
+    fn drop(&mut self) {
+        eprintln!(
+            "lease_evidence blocks={} bytes_each={} provided={} high_water={} live_at_drop={}",
+            self.blocks.len(),
+            self.size,
+            self.audit.provided,
+            self.audit.high_water,
+            self.audit.current
+        );
     }
 }
