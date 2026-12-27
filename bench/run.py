@@ -252,7 +252,7 @@ def closed(a, out, stem, addr, seconds):
         "-d",
         f"{seconds}s",
         "-s",
-        str(HERE / "workload.lua"),
+        str(HERE / getattr(a, "workload", "workload.lua")),
         f"http://{addr[0]}:{addr[1]}",
         "--",
         a.method,

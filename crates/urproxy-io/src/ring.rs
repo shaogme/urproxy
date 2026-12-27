@@ -35,6 +35,18 @@ pub(crate) struct Ring {
     provided: Option<Provided>,
     facts: RingFacts,
     batch: usize,
+    #[cfg(feature = "bench-counters")]
+    audit: RingAudit,
+}
+
+// Independent attribution build only. Startup NOP is deliberately outside all totals.
+#[cfg(feature = "bench-counters")]
+#[derive(Default)]
+struct RingAudit {
+    pushed: u64,
+    reaped: u64,
+    nonempty_reaps: u64,
+    largest_reap: usize,
 }
 
 impl Ring {
@@ -108,6 +120,8 @@ impl Ring {
             provided: None,
             facts,
             batch: l.batch().entries(),
+            #[cfg(feature = "bench-counters")]
+            audit: RingAudit::default(),
         })
     }
 
@@ -145,6 +159,10 @@ impl Ring {
         // SAFETY: op table retains the FD/lease and this fixed argument slot until its own final CQE.
         // SQPOLL and multishot are disabled; no entry uses skip-success or SEND_ZC.
         let added = unsafe { self.ring.submission().push(&entry) }.is_ok();
+        #[cfg(feature = "bench-counters")]
+        if added {
+            self.audit.pushed = self.audit.pushed.saturating_add(1);
+        }
         if selected && added {
             self.provided
                 .as_mut()
@@ -201,6 +219,12 @@ impl Ring {
             }
             self.args[idx] = Args::Idle;
             book.finish(idx, rc, selected);
+        }
+        #[cfg(feature = "bench-counters")]
+        if count != 0 {
+            self.audit.reaped = self.audit.reaped.saturating_add(count as u64);
+            self.audit.nonempty_reaps = self.audit.nonempty_reaps.saturating_add(1);
+            self.audit.largest_reap = self.audit.largest_reap.max(count);
         }
         count
     }
@@ -265,6 +289,14 @@ impl Ring {
             self.ring.submitter().unregister_buf_ring(GROUP)?;
             self.provided = None;
         }
+        #[cfg(feature = "bench-counters")]
+        eprintln!(
+            "ring_evidence pushed_sqe={} reaped_cqe={} nonempty_reaps={} largest_reap={}",
+            self.audit.pushed,
+            self.audit.reaped,
+            self.audit.nonempty_reaps,
+            self.audit.largest_reap
+        );
         Ok(())
     }
 }

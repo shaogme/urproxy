@@ -10,6 +10,10 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# Off in production builds and all primary timing arms.
+bench-counters = []
+
 [dependencies]
 urproxy-contract.workspace = true
 io-uring.workspace = true

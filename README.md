@@ -21,3 +21,5 @@ curl http://127.0.0.1:9900/metrics
 * [许可证](LICENSE)及[项目编码约定](AGENTS.md)。
 
 Linux 验收：`bash scripts/verify.sh`（需要 Python 3、rustfmt、Clippy、cargo-cop 0.3.31）。支持两条 ring 路线的主机使用 `URPROXY_REQUIRE_RING=1 bash scripts/verify.sh`；运行日志及每路退出码写入 `VERIFY_LOG_DIR`。
+
+阶段 3 的[比较协议与复跑命令](docs/phase3.md)和[实测、退化、未验收项](docs/evidence/phase3/README.md)分开记录。结论限定在对应的后端、拓扑及负载，不从某个低并发微基准外推生产流量。

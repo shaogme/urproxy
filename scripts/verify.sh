@@ -17,6 +17,7 @@ run() {
 run rustc rustc -Vv
 run cargo cargo -V
 run cop-version cargo cop --version
+run bench-evidence-tests python3 -m unittest discover -s bench -p 'test_*.py'
 run format cargo fmt --all -- --check
 run clippy cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 run tests-default cargo test --workspace --locked

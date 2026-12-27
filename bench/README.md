@@ -43,3 +43,7 @@ python3 bench/analyze.py /tmp/urproxy-vegeta  # 从原始结果完全重建摘�
 挂上真实 UrProxy 后，逐笔检查请求边界/资源回收、早响应和不可复用、异常 origin 恢复、ready 转换，再分别强制 A=epoll、B=uring 并记录实际 buffer 模式及失败退出；不能用 `auto` 降级冒充 B。NGINX 显式 HTTP/1.1、Connection 清除、流式请求和响应、禁重试/压缩/访问日志、固定 RR 和两个上游；其 upstream `keepalive 64` 是每 worker 总闲置上限，**不是**每节点 32 的同义词；`max_conns` 与同一 worker 的所有 FD 预算也不可直接相等。对齐双方的 worker、超时、请求上限、健康状态与观测开销，不能匹配的参数单列。增加慢读/过载/中断和 50/80/95% 开环负载；p99.9 只从客户端原始成功样本得出。raw capture 比较前端和上游实际消息；运行阶段 2 前不对 UrProxy 健康、性能作任何结论。
 
 正式归因另开观察轮：代理进程/CPU 范围的 `perf stat`、短 `strace -f -c`、`vmstat -w 1`、指定 CPU 的 /proc/softirqs、/proc/stat、RSS、FD；需要时独立计稳态分配，不把跟踪轮性能当主数据。区分请求数、SQE/CQE/批数、系统调用数，不把内核后台和其他任务的时间全部归给代理。不可用事件记 N/A。
+
+## 阶段 3：真实引擎和论文证据
+
+上面的 `run.py baseline` 始终是阶段 1D 的直连/Nginx，不是论文里的 UrProxy 多臂比较。现在使用 [`phase3.py` 和四角色网络入口](../docs/phase3.md)；[实测记录](../docs/evidence/phase3/README.md)区分正式格和机制演练。

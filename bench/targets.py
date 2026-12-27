@@ -17,6 +17,8 @@ def emit(spec, output):
         "User-Agent": ["urproxy-lab"],
         "Accept-Encoding": ["identity"],
     }
+    if spec.get("close"):
+        common["Connection"] = ["close"]
     head = f"{method} /lab/00000000/{reply} HTTP/1.1\r\n" + "".join(
         f"{k}: {v[0]}\r\n" for k, v in common.items()
     )
